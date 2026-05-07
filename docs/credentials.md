@@ -14,6 +14,7 @@ preferred way to run one-off scans.
 | Provider | Environment variable | Recommended access |
 | --- | --- | --- |
 | AWS | `AWS_PROFILE`, `AWS_REGION`, `AWS_REGIONS` | Read-only IAM role or user |
+| Azure | `AZURE_SUBSCRIPTION_ID`, `AZURE_SUBSCRIPTION_IDS` | Reader RBAC role |
 | Vultr | `VULTR_API_KEY` | Dedicated view-only user API key, restricted by IP ACL |
 | Hetzner Cloud | `HETZNER_TOKEN` | Project API token with `Read` permission |
 | Hetzner DNS | `HETZNER_DNS_TOKEN` | DNS API access token |
@@ -223,6 +224,94 @@ $env:AWS_PROFILE="production-readonly"
 .\.venv\Scripts\lazysurface.exe scan --providers aws --aws-regions eu-central-1 --format table
 ```
 
+## Azure
+
+LazySurface uses Azure Resource Manager APIs through the official Azure SDK for
+Python. Authentication is handled by `DefaultAzureCredential`, so the same code
+works with local Azure CLI login, service principals, workload identities, and
+managed identities.
+
+LazySurface calls these Azure API areas:
+
+- public IP addresses
+- public IP prefixes
+- Azure DNS public zones and A, AAAA, and CNAME records
+- subscription discovery, when no subscription ID is provided
+
+### Required Azure access
+
+The built-in Azure RBAC `Reader` role is enough for the current Azure collector.
+It grants control-plane read access without allowing changes.
+
+Assign `Reader` at the narrowest practical scope:
+
+- subscription scope if you want complete inventory for that subscription
+- resource group scope if you intentionally want only selected resource groups
+
+For a stricter custom role, include these read actions:
+
+```json
+{
+  "Actions": [
+    "Microsoft.Network/publicIPAddresses/read",
+    "Microsoft.Network/publicIPPrefixes/read",
+    "Microsoft.Network/dnsZones/read",
+    "Microsoft.Network/dnsZones/*/read",
+    "Microsoft.Resources/subscriptions/read",
+    "Microsoft.Resources/subscriptions/resourceGroups/read"
+  ],
+  "NotActions": [],
+  "DataActions": [],
+  "NotDataActions": []
+}
+```
+
+### Option 1: Azure CLI login
+
+Use this for local testing:
+
+```powershell
+az login
+az account set --subscription "00000000-0000-0000-0000-000000000000"
+$env:AZURE_SUBSCRIPTION_ID="00000000-0000-0000-0000-000000000000"
+.\.venv\Scripts\lazysurface.exe scan --providers azure --format table
+```
+
+If you omit `AZURE_SUBSCRIPTION_ID`, LazySurface will try to list all
+subscriptions visible to the logged-in identity:
+
+```powershell
+.\.venv\Scripts\lazysurface.exe scan --providers azure --format table
+```
+
+### Option 2: Service principal
+
+Use this for CI or scheduled inventory jobs:
+
+1. Create a Microsoft Entra app registration or service principal.
+2. Assign the service principal the `Reader` role at the target subscription or
+   resource group scope.
+3. Create a client secret.
+4. Export these environment variables:
+
+```powershell
+$env:AZURE_TENANT_ID="tenant-id"
+$env:AZURE_CLIENT_ID="application-client-id"
+$env:AZURE_CLIENT_SECRET="client-secret"
+$env:AZURE_SUBSCRIPTION_ID="subscription-id"
+.\.venv\Scripts\lazysurface.exe scan --providers azure --format json --output azure-entrypoints.json
+```
+
+Multiple subscriptions:
+
+```powershell
+$env:AZURE_SUBSCRIPTION_IDS="sub-id-1,sub-id-2"
+.\.venv\Scripts\lazysurface.exe scan --providers azure --format targets --output azure-targets.txt
+```
+
+Do not use Owner, Contributor, Network Contributor, or DNS Zone Contributor for
+LazySurface unless the same identity is intentionally used for other automation.
+
 ## Secret handling checklist
 
 - Use separate inventory credentials for LazySurface.
@@ -246,4 +335,11 @@ $env:AWS_PROFILE="production-readonly"
   <https://docs.hetzner.com/cloud/api/getting-started/generating-api-token>
 - AWS managed policy references:
   <https://docs.aws.amazon.com/aws-managed-policy/latest/reference/>
-
+- Azure Identity `DefaultAzureCredential`:
+  <https://learn.microsoft.com/en-us/python/api/overview/azure/identity-readme>
+- Azure Network SDK for Python:
+  <https://learn.microsoft.com/en-us/python/api/overview/azure/network>
+- Azure DNS SDK for Python:
+  <https://learn.microsoft.com/en-us/python/api/overview/azure/dns>
+- Azure RBAC Reader role:
+  <https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/general>

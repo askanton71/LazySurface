@@ -19,7 +19,14 @@ TABLE_COLUMNS = [
     ("name", "Name"),
 ]
 
-TARGET_TYPES = {"domain", "dns_record", "public_dns", "public_ip", "public_ipv6"}
+TARGET_TYPES = {
+    "domain",
+    "dns_record",
+    "public_dns",
+    "public_ip",
+    "public_ip_prefix",
+    "public_ipv6",
+}
 DOMAIN_RE = re.compile(r"^[A-Za-z0-9_*.-]+\.[A-Za-z0-9_.-]+$")
 
 

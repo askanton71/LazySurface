@@ -7,11 +7,11 @@ from lazysurface.providers.base import CollectorError
 
 
 def test_normalize_all_provider_names():
-    assert normalize_provider_names("all") == ["aws", "vultr", "hetzner"]
+    assert normalize_provider_names("all") == ["aws", "azure", "vultr", "hetzner"]
 
 
 def test_normalize_provider_names_dedupes_and_strips():
-    assert normalize_provider_names(" aws, vultr,aws ") == ["aws", "vultr"]
+    assert normalize_provider_names(" aws, azure,aws ") == ["aws", "azure"]
 
 
 def test_normalize_provider_names_rejects_unknown_provider():

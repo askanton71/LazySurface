@@ -2,7 +2,7 @@
 
 LazySurface is a Python CLI for collecting public-facing cloud inventory
 from provider APIs. It does not scan ports, send probes, or touch discovered
-hosts. The first version supports AWS, Vultr, and Hetzner.
+hosts. The first version supports AWS, Azure, Vultr, and Hetzner.
 
 ## What it collects
 
@@ -21,6 +21,12 @@ Vultr:
 - Reserved IPs
 - Load balancer IPv4 addresses
 - DNS domains and A, AAAA, and CNAME records
+
+Azure:
+
+- Public IP addresses and public IP prefixes
+- Azure-generated public IP FQDNs
+- Public Azure DNS zones and A, AAAA, and CNAME records
 
 Hetzner:
 
@@ -51,7 +57,7 @@ Never commit real API keys. Copy `.env.example` if you want a local reference,
 but export secrets through your shell, CI secret store, or password manager.
 
 See [Credentials and Permissions](docs/credentials.md) for exact key
-requirements and step-by-step setup instructions for AWS, Vultr, and Hetzner.
+requirements and step-by-step setup instructions for AWS, Azure, Vultr, and Hetzner.
 
 AWS uses the normal boto3 credential chain: environment variables, shared AWS
 profiles, SSO sessions, or instance roles.
@@ -64,6 +70,11 @@ HETZNER_TOKEN=...
 HETZNER_DNS_TOKEN=...
 AWS_PROFILE=...
 AWS_REGION=...
+AZURE_SUBSCRIPTION_ID=...
+AZURE_SUBSCRIPTION_IDS=...
+AZURE_CLIENT_ID=...
+AZURE_TENANT_ID=...
+AZURE_CLIENT_SECRET=...
 ```
 
 Recommended permissions are read-only. For AWS, start with these managed
@@ -79,13 +90,13 @@ policies or equivalent scoped permissions:
 Scan all supported providers:
 
 ```bash
-lazysurface scan --providers aws,vultr,hetzner --format table
+lazysurface scan --providers aws,azure,vultr,hetzner --format table
 ```
 
 Write JSON:
 
 ```bash
-lazysurface scan --providers aws,vultr,hetzner --format json --output entrypoints.json
+lazysurface scan --providers aws,azure,vultr,hetzner --format json --output entrypoints.json
 ```
 
 Export comma-separated scanner targets:
@@ -104,6 +115,18 @@ Use a named AWS profile:
 
 ```bash
 lazysurface scan --providers aws --aws-profile production
+```
+
+Scan Azure subscriptions visible to your Azure login:
+
+```bash
+lazysurface scan --providers azure --format table
+```
+
+Limit Azure to specific subscriptions:
+
+```bash
+lazysurface scan --providers azure --azure-subscriptions 00000000-0000-0000-0000-000000000000
 ```
 
 ## Output schema

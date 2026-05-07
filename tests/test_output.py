@@ -64,6 +64,13 @@ def test_render_targets_outputs_comma_separated_unique_targets():
             value="203.0.113.10",
             name="not-a-domain-label",
         ),
+        EntryPoint(
+            provider="azure",
+            service="public_ip_prefix",
+            type="public_ip_prefix",
+            value="2001:db8::/48",
+            name="prefix",
+        ),
     ]
 
-    assert render_targets(entries) == "203.0.113.10,api.example.com,example.com"
+    assert render_targets(entries) == "203.0.113.10,api.example.com,example.com,2001:db8::/48"

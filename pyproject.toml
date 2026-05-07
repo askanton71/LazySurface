@@ -12,7 +12,7 @@ license = { text = "MIT" }
 authors = [
   { name = "LazySurface contributors" }
 ]
-keywords = ["cloud", "inventory", "aws", "vultr", "hetzner", "security"]
+keywords = ["cloud", "inventory", "aws", "azure", "vultr", "hetzner", "security"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Environment :: Console",
@@ -26,6 +26,10 @@ classifiers = [
   "Topic :: System :: Systems Administration",
 ]
 dependencies = [
+  "azure-identity>=1.20,<2",
+  "azure-mgmt-dns>=8,<9",
+  "azure-mgmt-network>=28,<29",
+  "azure-mgmt-resource>=23,<24",
   "boto3>=1.34,<2",
 ]
 

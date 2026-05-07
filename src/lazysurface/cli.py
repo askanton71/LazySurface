@@ -8,11 +8,12 @@ from pathlib import Path
 from lazysurface.models import EntryPoint
 from lazysurface.output import render_entries
 from lazysurface.providers.aws import AwsCollector
+from lazysurface.providers.azure import AzureCollector
 from lazysurface.providers.base import CollectorError
 from lazysurface.providers.hetzner import HetznerCollector
 from lazysurface.providers.vultr import VultrCollector
 
-SUPPORTED_PROVIDERS = ("aws", "vultr", "hetzner")
+SUPPORTED_PROVIDERS = ("aws", "azure", "vultr", "hetzner")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -37,8 +38,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan = subparsers.add_parser("scan", help="Collect public entrypoints.")
     scan.add_argument(
         "--providers",
-        default="aws,vultr,hetzner",
-        help="Comma-separated providers: aws,vultr,hetzner or all.",
+        default="aws,azure,vultr,hetzner",
+        help="Comma-separated providers: aws,azure,vultr,hetzner or all.",
     )
     scan.add_argument("--format", choices=("table", "json", "csv", "targets"), default="table")
     scan.add_argument("--output", "-o", help="Write output to a file instead of stdout.")
@@ -50,6 +51,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--aws-regions",
         default=os.getenv("AWS_REGIONS") or os.getenv("AWS_REGION"),
         help="Comma-separated AWS regions. Defaults to all EC2 regions visible to boto3.",
+    )
+    scan.add_argument(
+        "--azure-subscriptions",
+        default=os.getenv("AZURE_SUBSCRIPTION_IDS") or os.getenv("AZURE_SUBSCRIPTION_ID"),
+        help="Comma-separated Azure subscription IDs. Defaults to subscriptions visible to Azure.",
     )
 
     scan.add_argument("--vultr-token", default=os.getenv("VULTR_API_KEY"))
@@ -122,6 +128,8 @@ def build_collector(provider_name: str, args: argparse.Namespace):
             profile=args.aws_profile,
             regions=parse_csv(args.aws_regions),
         )
+    if provider_name == "azure":
+        return AzureCollector(subscription_ids=parse_csv(args.azure_subscriptions))
     if provider_name == "vultr":
         if not args.vultr_token:
             raise CollectorError("vultr: missing VULTR_API_KEY or --vultr-token; skipped")

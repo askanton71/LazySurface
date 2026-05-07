@@ -23,4 +23,6 @@ entrypoints.csv
 *-entrypoints.csv
 targets.txt
 *-targets.txt
+azure-entrypoints.json
+azure-targets.txt
 scan-results/

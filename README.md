@@ -88,6 +88,12 @@ Write JSON:
 lazysurface scan --providers aws,vultr,hetzner --format json --output entrypoints.json
 ```
 
+Export comma-separated scanner targets:
+
+```bash
+lazysurface scan --providers vultr --format targets --output vultr-targets.txt
+```
+
 Limit AWS to specific regions:
 
 ```bash

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import csv
 import io
+import ipaddress
 import json
+import re
 from collections.abc import Iterable
 
 from lazysurface.models import EntryPoint
@@ -17,6 +19,9 @@ TABLE_COLUMNS = [
     ("name", "Name"),
 ]
 
+TARGET_TYPES = {"domain", "dns_record", "public_dns", "public_ip", "public_ipv6"}
+DOMAIN_RE = re.compile(r"^[A-Za-z0-9_*.-]+\.[A-Za-z0-9_.-]+$")
+
 
 def render_entries(entries: Iterable[EntryPoint], output_format: str) -> str:
     entry_list = list(entries)
@@ -24,6 +29,8 @@ def render_entries(entries: Iterable[EntryPoint], output_format: str) -> str:
         return render_json(entry_list)
     if output_format == "csv":
         return render_csv(entry_list)
+    if output_format == "targets":
+        return render_targets(entry_list)
     if output_format == "table":
         return render_table(entry_list)
     raise ValueError(f"Unsupported output format: {output_format}")
@@ -52,6 +59,21 @@ def render_csv(entries: list[EntryPoint]) -> str:
         row["metadata"] = json.dumps(row["metadata"], sort_keys=True)
         writer.writerow(row)
     return buffer.getvalue().rstrip("\r\n")
+
+
+def render_targets(entries: list[EntryPoint]) -> str:
+    targets: list[str] = []
+    seen: set[str] = set()
+
+    for entry in entries:
+        for value in _entry_targets(entry):
+            target = _normalize_target(value)
+            if not target or target.lower() in seen:
+                continue
+            seen.add(target.lower())
+            targets.append(target)
+
+    return ",".join(targets)
 
 
 def render_table(entries: list[EntryPoint]) -> str:
@@ -88,3 +110,36 @@ def _clip(value: str, max_length: int = 96) -> str:
     if len(value) <= max_length:
         return value
     return f"{value[: max_length - 3]}..."
+
+
+def _entry_targets(entry: EntryPoint) -> list[str | None]:
+    if entry.type not in TARGET_TYPES:
+        return []
+
+    values = [entry.value]
+    if entry.type == "dns_record":
+        values.insert(0, entry.name)
+    return values
+
+
+def _normalize_target(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+
+    target = value.strip().strip('"').rstrip(".")
+    if not target:
+        return None
+    if _looks_like_ip_or_cidr(target) or DOMAIN_RE.match(target):
+        return target
+    return None
+
+
+def _looks_like_ip_or_cidr(value: str) -> bool:
+    try:
+        if "/" in value:
+            ipaddress.ip_network(value, strict=False)
+        else:
+            ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True

@@ -40,7 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="aws,vultr,hetzner",
         help="Comma-separated providers: aws,vultr,hetzner or all.",
     )
-    scan.add_argument("--format", choices=("table", "json", "csv"), default="table")
+    scan.add_argument("--format", choices=("table", "json", "csv", "targets"), default="table")
     scan.add_argument("--output", "-o", help="Write output to a file instead of stdout.")
     scan.add_argument("--fail-fast", action="store_true", help="Stop on the first provider error.")
     scan.add_argument("--timeout", type=float, default=30.0, help="HTTP API timeout in seconds.")

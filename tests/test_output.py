@@ -3,7 +3,7 @@ import io
 import json
 
 from lazysurface.models import EntryPoint
-from lazysurface.output import render_csv, render_json, render_table
+from lazysurface.output import render_csv, render_json, render_table, render_targets
 
 
 def sample_entry():
@@ -39,3 +39,31 @@ def test_render_table_has_headers_and_values():
 
 def test_render_table_empty_message():
     assert render_table([]) == "No public entrypoints found."
+
+
+def test_render_targets_outputs_comma_separated_unique_targets():
+    entries = [
+        sample_entry(),
+        EntryPoint(
+            provider="vultr",
+            service="dns",
+            type="dns_record",
+            value="203.0.113.10",
+            name="api.example.com.",
+        ),
+        EntryPoint(
+            provider="vultr",
+            service="dns",
+            type="domain",
+            value="example.com",
+        ),
+        EntryPoint(
+            provider="vultr",
+            service="compute",
+            type="public_ip",
+            value="203.0.113.10",
+            name="not-a-domain-label",
+        ),
+    ]
+
+    assert render_targets(entries) == "203.0.113.10,api.example.com,example.com"

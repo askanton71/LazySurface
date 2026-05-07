@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from cloud_entrypoints.models import EntryPoint, ProviderResult
-from cloud_entrypoints.providers.http import ApiClient
+from lazysurface.models import EntryPoint, ProviderResult
+from lazysurface.providers.http import ApiClient
 
 
 class VultrCollector:
@@ -13,7 +13,7 @@ class VultrCollector:
             headers={
                 "Authorization": f"Bearer {token}",
                 "Accept": "application/json",
-                "User-Agent": "cloud-entrypoints/0.1.0",
+                "User-Agent": "LazySurface/0.1.0",
             },
             timeout=timeout,
         )
@@ -199,4 +199,3 @@ def _fqdn(record_name: object, domain_name: str) -> str:
     if not isinstance(record_name, str) or record_name in {"", "@"}:
         return domain_name
     return f"{record_name}.{domain_name}".rstrip(".")
-

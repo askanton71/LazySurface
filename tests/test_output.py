@@ -2,8 +2,8 @@ import csv
 import io
 import json
 
-from cloud_entrypoints.models import EntryPoint
-from cloud_entrypoints.output import render_csv, render_json, render_table
+from lazysurface.models import EntryPoint
+from lazysurface.output import render_csv, render_json, render_table
 
 
 def sample_entry():
@@ -39,4 +39,3 @@ def test_render_table_has_headers_and_values():
 
 def test_render_table_empty_message():
     assert render_table([]) == "No public entrypoints found."
-

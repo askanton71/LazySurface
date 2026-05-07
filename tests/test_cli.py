@@ -2,8 +2,8 @@ import argparse
 
 import pytest
 
-from cloud_entrypoints.cli import normalize_provider_names, parse_csv
-from cloud_entrypoints.providers.base import CollectorError
+from lazysurface.cli import normalize_provider_names, parse_csv
+from lazysurface.providers.base import CollectorError
 
 
 def test_normalize_all_provider_names():
@@ -28,4 +28,3 @@ def test_parse_csv():
 def test_cli_namespace_shape_is_plain_argparse_namespace():
     namespace = argparse.Namespace(command="scan")
     assert namespace.command == "scan"
-

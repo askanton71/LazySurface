@@ -3,14 +3,14 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cloud-entrypoints"
+name = "lazysurface"
 version = "0.1.0"
 description = "Collect public cloud entrypoints from provider APIs without port scanning."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
-  { name = "Cloud Entrypoints contributors" }
+  { name = "LazySurface contributors" }
 ]
 keywords = ["cloud", "inventory", "aws", "vultr", "hetzner", "security"]
 classifiers = [
@@ -36,7 +36,7 @@ dev = [
 ]
 
 [project.scripts]
-cloud-entrypoints = "cloud_entrypoints.cli:main"
+lazysurface = "lazysurface.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -47,4 +47,3 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
-

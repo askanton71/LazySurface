@@ -3,8 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from cloud_entrypoints.models import EntryPoint, ProviderResult
-from cloud_entrypoints.providers.base import CollectorError
+from lazysurface.models import EntryPoint, ProviderResult
+from lazysurface.providers.base import CollectorError
 
 
 class AwsCollector:

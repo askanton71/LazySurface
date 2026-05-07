@@ -5,7 +5,7 @@ import io
 import json
 from collections.abc import Iterable
 
-from cloud_entrypoints.models import EntryPoint
+from lazysurface.models import EntryPoint
 
 TABLE_COLUMNS = [
     ("provider", "Provider"),
@@ -88,4 +88,3 @@ def _clip(value: str, max_length: int = 96) -> str:
     if len(value) <= max_length:
         return value
     return f"{value[: max_length - 3]}..."
-

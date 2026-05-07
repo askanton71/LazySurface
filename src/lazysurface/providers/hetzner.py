@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from cloud_entrypoints.models import EntryPoint, ProviderResult
-from cloud_entrypoints.providers.http import ApiClient
+from lazysurface.models import EntryPoint, ProviderResult
+from lazysurface.providers.http import ApiClient
 
 
 class HetznerCollector:
@@ -18,7 +18,7 @@ class HetznerCollector:
             headers={
                 "Authorization": f"Bearer {cloud_token}",
                 "Accept": "application/json",
-                "User-Agent": "cloud-entrypoints/0.1.0",
+                "User-Agent": "LazySurface/0.1.0",
             },
             timeout=timeout,
         )
@@ -28,7 +28,7 @@ class HetznerCollector:
                 headers={
                     "Auth-API-Token": dns_token,
                     "Accept": "application/json",
-                    "User-Agent": "cloud-entrypoints/0.1.0",
+                    "User-Agent": "LazySurface/0.1.0",
                 },
                 timeout=timeout,
             )

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from cloud_entrypoints.models import ProviderResult
+from lazysurface.models import ProviderResult
 
 
 class CollectorError(RuntimeError):
@@ -12,4 +12,3 @@ class CollectorError(RuntimeError):
 class Collector(Protocol):
     def collect(self) -> ProviderResult:
         """Return provider entrypoints and non-fatal warnings."""
-

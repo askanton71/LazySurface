@@ -1,6 +1,6 @@
-# Cloud Entrypoints
+# LazySurface
 
-Cloud Entrypoints is a Python CLI for collecting public-facing cloud inventory
+LazySurface is a Python CLI for collecting public-facing cloud inventory
 from provider APIs. It does not scan ports, send probes, or touch discovered
 hosts. The first version supports AWS, Vultr, and Hetzner.
 
@@ -76,25 +76,25 @@ policies or equivalent scoped permissions:
 Scan all supported providers:
 
 ```bash
-cloud-entrypoints scan --providers aws,vultr,hetzner --format table
+lazysurface scan --providers aws,vultr,hetzner --format table
 ```
 
 Write JSON:
 
 ```bash
-cloud-entrypoints scan --providers aws,vultr,hetzner --format json --output entrypoints.json
+lazysurface scan --providers aws,vultr,hetzner --format json --output entrypoints.json
 ```
 
 Limit AWS to specific regions:
 
 ```bash
-cloud-entrypoints scan --providers aws --aws-regions eu-central-1,us-east-1
+lazysurface scan --providers aws --aws-regions eu-central-1,us-east-1
 ```
 
 Use a named AWS profile:
 
 ```bash
-cloud-entrypoints scan --providers aws --aws-profile production
+lazysurface scan --providers aws --aws-profile production
 ```
 
 ## Output schema
@@ -130,16 +130,16 @@ Create a public repository on GitHub, then run:
 ```bash
 git init
 git add .
-git commit -m "Initial cloud entrypoints inventory CLI"
+git commit -m "Initial LazySurface inventory CLI"
 git branch -M main
-git remote add origin https://github.com/YOUR_ORG_OR_USER/cloud-entrypoints.git
+git remote add origin https://github.com/YOUR_ORG_OR_USER/LazySurface.git
 git push -u origin main
 ```
 
 If you use GitHub CLI:
 
 ```bash
-gh repo create YOUR_ORG_OR_USER/cloud-entrypoints --public --source . --remote origin --push
+gh repo create YOUR_ORG_OR_USER/LazySurface --public --source . --remote origin --push
 ```
 
 ## Safety notes
@@ -147,4 +147,3 @@ gh repo create YOUR_ORG_OR_USER/cloud-entrypoints --public --source . --remote o
 This tool performs inventory through cloud provider APIs only. It is intended
 for assets you own or administer. It does not perform network scanning,
 vulnerability checks, banner grabbing, or service fingerprinting.
-

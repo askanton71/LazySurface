@@ -5,12 +5,12 @@ import os
 import sys
 from pathlib import Path
 
-from cloud_entrypoints.models import EntryPoint
-from cloud_entrypoints.output import render_entries
-from cloud_entrypoints.providers.aws import AwsCollector
-from cloud_entrypoints.providers.base import CollectorError
-from cloud_entrypoints.providers.hetzner import HetznerCollector
-from cloud_entrypoints.providers.vultr import VultrCollector
+from lazysurface.models import EntryPoint
+from lazysurface.output import render_entries
+from lazysurface.providers.aws import AwsCollector
+from lazysurface.providers.base import CollectorError
+from lazysurface.providers.hetzner import HetznerCollector
+from lazysurface.providers.vultr import VultrCollector
 
 SUPPORTED_PROVIDERS = ("aws", "vultr", "hetzner")
 
@@ -28,10 +28,10 @@ def main(argv: list[str] | None = None) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="cloud-entrypoints",
+        prog="lazysurface",
         description="Collect public cloud entrypoints through provider APIs.",
     )
-    parser.add_argument("--version", action="version", version="cloud-entrypoints 0.1.0")
+    parser.add_argument("--version", action="version", version="LazySurface 0.1.0")
     subparsers = parser.add_subparsers(dest="command")
 
     scan = subparsers.add_parser("scan", help="Collect public entrypoints.")

@@ -7,7 +7,7 @@ import urllib.request
 from collections.abc import Mapping
 from typing import Any
 
-from cloud_entrypoints.providers.base import CollectorError
+from lazysurface.providers.base import CollectorError
 
 
 class ApiClient:
@@ -54,4 +54,3 @@ class ApiClient:
         separator = "&" if "?" in url else "?"
         query = urllib.parse.urlencode(filtered)
         return f"{url}{separator}{query}"
-

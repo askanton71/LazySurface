@@ -50,6 +50,9 @@ py -m pip install -e ".[dev]"
 Never commit real API keys. Copy `.env.example` if you want a local reference,
 but export secrets through your shell, CI secret store, or password manager.
 
+See [Credentials and Permissions](docs/credentials.md) for exact key
+requirements and step-by-step setup instructions for AWS, Vultr, and Hetzner.
+
 AWS uses the normal boto3 credential chain: environment variables, shared AWS
 profiles, SSO sessions, or instance roles.
 

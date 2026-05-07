@@ -16,3 +16,9 @@ dist/
 build/
 *.log
 
+# Local LazySurface scan outputs may contain real IP/domain inventory.
+entrypoints.json
+entrypoints.csv
+*-entrypoints.json
+*-entrypoints.csv
+scan-results/

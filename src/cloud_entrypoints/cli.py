@@ -1,0 +1,144 @@
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+from cloud_entrypoints.models import EntryPoint
+from cloud_entrypoints.output import render_entries
+from cloud_entrypoints.providers.aws import AwsCollector
+from cloud_entrypoints.providers.base import CollectorError
+from cloud_entrypoints.providers.hetzner import HetznerCollector
+from cloud_entrypoints.providers.vultr import VultrCollector
+
+SUPPORTED_PROVIDERS = ("aws", "vultr", "hetzner")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command == "scan":
+        return run_scan(args)
+
+    parser.print_help(sys.stderr)
+    return 2
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="cloud-entrypoints",
+        description="Collect public cloud entrypoints through provider APIs.",
+    )
+    parser.add_argument("--version", action="version", version="cloud-entrypoints 0.1.0")
+    subparsers = parser.add_subparsers(dest="command")
+
+    scan = subparsers.add_parser("scan", help="Collect public entrypoints.")
+    scan.add_argument(
+        "--providers",
+        default="aws,vultr,hetzner",
+        help="Comma-separated providers: aws,vultr,hetzner or all.",
+    )
+    scan.add_argument("--format", choices=("table", "json", "csv"), default="table")
+    scan.add_argument("--output", "-o", help="Write output to a file instead of stdout.")
+    scan.add_argument("--fail-fast", action="store_true", help="Stop on the first provider error.")
+    scan.add_argument("--timeout", type=float, default=30.0, help="HTTP API timeout in seconds.")
+
+    scan.add_argument("--aws-profile", default=os.getenv("AWS_PROFILE"))
+    scan.add_argument(
+        "--aws-regions",
+        default=os.getenv("AWS_REGIONS") or os.getenv("AWS_REGION"),
+        help="Comma-separated AWS regions. Defaults to all EC2 regions visible to boto3.",
+    )
+
+    scan.add_argument("--vultr-token", default=os.getenv("VULTR_API_KEY"))
+    scan.add_argument("--hetzner-token", default=os.getenv("HETZNER_TOKEN"))
+    scan.add_argument("--hetzner-dns-token", default=os.getenv("HETZNER_DNS_TOKEN"))
+    return parser
+
+
+def run_scan(args: argparse.Namespace) -> int:
+    try:
+        provider_names = normalize_provider_names(args.providers)
+    except CollectorError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    entries: list[EntryPoint] = []
+    warnings: list[str] = []
+
+    for provider_name in provider_names:
+        try:
+            collector = build_collector(provider_name, args)
+            result = collector.collect()
+        except CollectorError as exc:
+            if args.fail_fast:
+                print(f"error: {exc}", file=sys.stderr)
+                return 1
+            warnings.append(str(exc))
+            continue
+        except Exception as exc:  # pragma: no cover - final safety net for CLI UX
+            if args.fail_fast:
+                print(f"error: {provider_name}: {exc}", file=sys.stderr)
+                return 1
+            warnings.append(f"{provider_name}: {exc}")
+            continue
+
+        entries.extend(result.entries)
+        warnings.extend(result.warnings)
+
+    rendered = render_entries(entries, args.format)
+    if args.output:
+        Path(args.output).write_text(rendered + "\n", encoding="utf-8")
+    else:
+        print(rendered)
+
+    for warning in warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+
+    return 0
+
+
+def normalize_provider_names(value: str) -> list[str]:
+    requested = [item.strip().lower() for item in value.split(",") if item.strip()]
+    if not requested or requested == ["all"]:
+        return list(SUPPORTED_PROVIDERS)
+
+    unknown = sorted(set(requested) - set(SUPPORTED_PROVIDERS))
+    if unknown:
+        raise CollectorError(f"unsupported provider(s): {', '.join(unknown)}")
+
+    deduped: list[str] = []
+    for item in requested:
+        if item not in deduped:
+            deduped.append(item)
+    return deduped
+
+
+def build_collector(provider_name: str, args: argparse.Namespace):
+    if provider_name == "aws":
+        return AwsCollector(
+            profile=args.aws_profile,
+            regions=parse_csv(args.aws_regions),
+        )
+    if provider_name == "vultr":
+        if not args.vultr_token:
+            raise CollectorError("vultr: missing VULTR_API_KEY or --vultr-token; skipped")
+        return VultrCollector(token=args.vultr_token, timeout=args.timeout)
+    if provider_name == "hetzner":
+        if not args.hetzner_token:
+            raise CollectorError("hetzner: missing HETZNER_TOKEN or --hetzner-token; skipped")
+        return HetznerCollector(
+            cloud_token=args.hetzner_token,
+            dns_token=args.hetzner_dns_token,
+            timeout=args.timeout,
+        )
+    raise CollectorError(f"unsupported provider: {provider_name}")
+
+
+def parse_csv(value: str | None) -> list[str] | None:
+    if not value:
+        return None
+    items = [item.strip() for item in value.split(",") if item.strip()]
+    return items or None

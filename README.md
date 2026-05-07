@@ -1,0 +1,150 @@
+# Cloud Entrypoints
+
+Cloud Entrypoints is a Python CLI for collecting public-facing cloud inventory
+from provider APIs. It does not scan ports, send probes, or touch discovered
+hosts. The first version supports AWS, Vultr, and Hetzner.
+
+## What it collects
+
+AWS:
+
+- EC2 instance public IPs and public DNS names
+- Elastic IP addresses
+- NAT Gateway public IPs
+- Internet-facing Classic ELB and ALB/NLB DNS names
+- Publicly accessible RDS instance endpoints
+- Public Route53 hosted zones and A, AAAA, CNAME, and ALIAS records
+
+Vultr:
+
+- Instance IPv4 and IPv6 addresses
+- Reserved IPs
+- Load balancer IPv4 addresses
+- DNS domains and A, AAAA, and CNAME records
+
+Hetzner:
+
+- Cloud server public IPv4 and IPv6 addresses
+- Floating IPs
+- Load balancer public IPv4 and IPv6 addresses
+- DNS zones and A, AAAA, and CNAME records when `HETZNER_DNS_TOKEN` is set
+
+## Install
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+```
+
+On Windows PowerShell:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+py -m pip install -e ".[dev]"
+```
+
+## Credentials
+
+Never commit real API keys. Copy `.env.example` if you want a local reference,
+but export secrets through your shell, CI secret store, or password manager.
+
+AWS uses the normal boto3 credential chain: environment variables, shared AWS
+profiles, SSO sessions, or instance roles.
+
+Required or optional environment variables:
+
+```bash
+VULTR_API_KEY=...
+HETZNER_TOKEN=...
+HETZNER_DNS_TOKEN=...
+AWS_PROFILE=...
+AWS_REGION=...
+```
+
+Recommended permissions are read-only. For AWS, start with these managed
+policies or equivalent scoped permissions:
+
+- `AmazonEC2ReadOnlyAccess`
+- `ElasticLoadBalancingReadOnly`
+- `AmazonRDSReadOnlyAccess`
+- `AmazonRoute53ReadOnlyAccess`
+
+## Usage
+
+Scan all supported providers:
+
+```bash
+cloud-entrypoints scan --providers aws,vultr,hetzner --format table
+```
+
+Write JSON:
+
+```bash
+cloud-entrypoints scan --providers aws,vultr,hetzner --format json --output entrypoints.json
+```
+
+Limit AWS to specific regions:
+
+```bash
+cloud-entrypoints scan --providers aws --aws-regions eu-central-1,us-east-1
+```
+
+Use a named AWS profile:
+
+```bash
+cloud-entrypoints scan --providers aws --aws-profile production
+```
+
+## Output schema
+
+Each entrypoint has this shape:
+
+```json
+{
+  "provider": "aws",
+  "service": "ec2",
+  "type": "public_ip",
+  "value": "203.0.113.10",
+  "region": "eu-central-1",
+  "resource_id": "i-0123456789abcdef0",
+  "name": "prod-web-1",
+  "metadata": {
+    "state": "running"
+  }
+}
+```
+
+## Development
+
+```bash
+pytest
+ruff check .
+```
+
+## Publishing to GitHub
+
+Create a public repository on GitHub, then run:
+
+```bash
+git init
+git add .
+git commit -m "Initial cloud entrypoints inventory CLI"
+git branch -M main
+git remote add origin https://github.com/YOUR_ORG_OR_USER/cloud-entrypoints.git
+git push -u origin main
+```
+
+If you use GitHub CLI:
+
+```bash
+gh repo create YOUR_ORG_OR_USER/cloud-entrypoints --public --source . --remote origin --push
+```
+
+## Safety notes
+
+This tool performs inventory through cloud provider APIs only. It is intended
+for assets you own or administer. It does not perform network scanning,
+vulnerability checks, banner grabbing, or service fingerprinting.
+

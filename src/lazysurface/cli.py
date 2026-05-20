@@ -14,9 +14,16 @@ from lazysurface.providers.hetzner import HetznerCollector
 from lazysurface.providers.vultr import VultrCollector
 
 SUPPORTED_PROVIDERS = ("aws", "azure", "vultr", "hetzner")
+DEFAULT_ENV_FILE = ".env"
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        load_env_file(preparse_env_file(argv))
+    except CollectorError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -36,6 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command")
 
     scan = subparsers.add_parser("scan", help="Collect public entrypoints.")
+    scan.add_argument(
+        "--env-file",
+        default=DEFAULT_ENV_FILE,
+        help="Load provider credentials and defaults from this env file if it exists.",
+    )
     scan.add_argument(
         "--providers",
         default="aws,azure,vultr,hetzner",
@@ -150,3 +162,59 @@ def parse_csv(value: str | None) -> list[str] | None:
         return None
     items = [item.strip() for item in value.split(",") if item.strip()]
     return items or None
+
+
+def preparse_env_file(argv: list[str] | None = None) -> str | None:
+    parser = argparse.ArgumentParser(add_help=False)
+    subparsers = parser.add_subparsers(dest="command")
+    scan = subparsers.add_parser("scan", add_help=False)
+    scan.add_argument("--env-file", default=DEFAULT_ENV_FILE)
+    namespace, _unknown = parser.parse_known_args(argv)
+    return getattr(namespace, "env_file", DEFAULT_ENV_FILE)
+
+
+def load_env_file(path: str | None) -> None:
+    if not path:
+        return
+
+    env_path = Path(path)
+    if not env_path.exists():
+        return
+    if not env_path.is_file():
+        raise CollectorError(f"env file is not a file: {path}")
+
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        parsed = parse_env_line(raw_line)
+        if parsed is None:
+            continue
+
+        key, value = parsed
+        if key in os.environ:
+            continue
+        os.environ[key] = value
+
+
+def parse_env_line(raw_line: str) -> tuple[str, str] | None:
+    line = raw_line.strip()
+    if not line or line.startswith("#"):
+        return None
+    if line.startswith("export "):
+        line = line.removeprefix("export ").strip()
+    if "=" not in line:
+        raise CollectorError(f"invalid env line: {raw_line}")
+
+    key, value = line.split("=", 1)
+    key = key.strip()
+    value = value.strip()
+    if not key or not key.replace("_", "").isalnum() or key[0].isdigit():
+        raise CollectorError(f"invalid env variable name: {key}")
+
+    return key, strip_env_value(value)
+
+
+def strip_env_value(value: str) -> str:
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+        return value[1:-1]
+
+    value_without_comment = value.split(" #", 1)[0]
+    return value_without_comment.strip()

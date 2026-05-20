@@ -55,6 +55,9 @@ py -m pip install -e ".[dev]"
 
 Never commit real API keys. Copy `.env.example` if you want a local reference,
 but export secrets through your shell, CI secret store, or password manager.
+LazySurface automatically loads a local `.env` file from the current directory
+when it exists. Shell environment variables still take precedence over `.env`
+values.
 
 See [Credentials and Permissions](docs/credentials.md) for exact key
 requirements and step-by-step setup instructions for AWS, Azure, Vultr, and Hetzner.
@@ -75,6 +78,18 @@ AZURE_SUBSCRIPTION_IDS=...
 AZURE_CLIENT_ID=...
 AZURE_TENANT_ID=...
 AZURE_CLIENT_SECRET=...
+```
+
+Run with the default `.env`:
+
+```bash
+lazysurface scan --providers vultr,aws,azure --format targets --output all-targets.txt
+```
+
+Use another env file:
+
+```bash
+lazysurface scan --env-file .env.prod --providers vultr,aws,azure --format targets --output all-targets.txt
 ```
 
 Recommended permissions are read-only. For AWS, start with these managed

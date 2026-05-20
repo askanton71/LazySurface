@@ -9,6 +9,28 @@ chat. Keep credentials in your shell, CI secret store, or password manager. The
 local `.env` file is ignored by Git, but environment variables are still the
 preferred way to run one-off scans.
 
+LazySurface automatically loads `.env` from the current directory when it
+exists. Values already present in your shell take precedence over values from
+the file. You can use a different local file with `--env-file .env.prod`.
+
+Example local `.env`:
+
+```bash
+VULTR_API_KEY=replace-me
+AWS_PROFILE=lazysurface-readonly
+AWS_REGION=eu-central-1
+AZURE_TENANT_ID=replace-me
+AZURE_CLIENT_ID=replace-me
+AZURE_CLIENT_SECRET=replace-me
+AZURE_SUBSCRIPTION_ID=00000000-0000-0000-0000-000000000000
+```
+
+Then run:
+
+```powershell
+.\.venv\Scripts\lazysurface.exe scan --providers vultr,aws,azure --format targets --output all-targets.txt
+```
+
 ## Quick reference
 
 | Provider | Environment variable | Recommended access |

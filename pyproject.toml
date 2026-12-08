@@ -22,14 +22,15 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Security",
   "Topic :: System :: Systems Administration",
 ]
 dependencies = [
-  "azure-identity>=1.20,<2",
-  "azure-mgmt-dns>=8,<9",
-  "azure-mgmt-network>=28,<29",
-  "azure-mgmt-resource>=23,<24",
+  "azure-identity>=1.27.1,<2",
+  "azure-mgmt-dns>=9,<10",
+  "azure-mgmt-network>=33.2,<34",
+  "azure-mgmt-resource-subscriptions>=1,<2",
   "boto3>=1.34,<2",
 ]
 

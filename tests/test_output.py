@@ -2,6 +2,8 @@ import csv
 import io
 import json
 
+import pytest
+
 from lazysurface.models import EntryPoint
 from lazysurface.output import render_csv, render_json, render_table, render_targets
 
@@ -74,3 +76,31 @@ def test_render_targets_outputs_comma_separated_unique_targets():
     ]
 
     assert render_targets(entries) == "203.0.113.10,api.example.com,example.com,2001:db8::/48"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "999.999.999.999",
+        "*.example.com",
+        "api..example.com",
+        "-api.example.com",
+        "api_.example.com",
+        "example.com/path",
+        "https://example.com",
+        "fe80::1%eth0",
+    ],
+)
+def test_targets_skip_invalid_hosts(value):
+    assert render_targets([EntryPoint("test", "dns", "public_dns", value)]) == ""
+
+
+def test_targets_normalize_and_dedupe_ipv6_and_idna():
+    values = ["2001:0db8:0:0::1", "2001:db8::1", "API.Example.COM.", "api.example.com"]
+    entries = [EntryPoint("test", "dns", "public_dns", value) for value in values]
+    assert render_targets(entries) == "2001:db8::1,api.example.com"
+
+
+def test_wildcard_owner_does_not_hide_valid_record_target():
+    entry = EntryPoint("test", "dns", "dns_record", "203.0.113.1", name="*.example.com")
+    assert render_targets([entry]) == "203.0.113.1"

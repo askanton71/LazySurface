@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 from lazysurface.models import EntryPoint
@@ -105,17 +106,46 @@ def run_scan(args: argparse.Namespace) -> int:
 
         entries.extend(result.entries)
         warnings.extend(result.warnings)
-
-    rendered = render_entries(entries, args.format)
-    if args.output:
-        Path(args.output).write_text(rendered + "\n", encoding="utf-8")
-    else:
-        print(rendered)
+        if args.fail_fast and result.warnings:
+            for warning in result.warnings:
+                print(f"error: {warning}", file=sys.stderr)
+            return 1
 
     for warning in warnings:
         print(f"warning: {warning}", file=sys.stderr)
 
-    return 0
+    if warnings and not entries:
+        print(
+            "error: collection failed without usable results; output file unchanged",
+            file=sys.stderr,
+        )
+        return 1
+
+    rendered = render_entries(entries, args.format)
+    if args.output:
+        try:
+            write_output(Path(args.output), rendered + "\n")
+        except OSError:
+            print("error: could not write output file", file=sys.stderr)
+            return 1
+    else:
+        print(rendered)
+
+    return 1 if warnings else 0
+
+
+def write_output(path: Path, content: str) -> None:
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, delete=False
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            temporary.write(content)
+        temporary_path.replace(path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def normalize_provider_names(value: str) -> list[str]:
@@ -183,15 +213,25 @@ def load_env_file(path: str | None) -> None:
     if not env_path.is_file():
         raise CollectorError(f"env file is not a file: {path}")
 
-    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
-        parsed = parse_env_line(raw_line)
+    try:
+        lines = env_path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError) as exc:
+        raise CollectorError("could not read env file as UTF-8") from exc
+
+    values = {}
+    for line_number, raw_line in enumerate(lines, 1):
+        try:
+            parsed = parse_env_line(raw_line)
+        except CollectorError as exc:
+            raise CollectorError(f"invalid env file syntax at line {line_number}") from exc
         if parsed is None:
             continue
 
         key, value = parsed
-        if key in os.environ:
-            continue
-        os.environ[key] = value
+        values[key] = value
+
+    for key, value in values.items():
+        os.environ.setdefault(key, value)
 
 
 def parse_env_line(raw_line: str) -> tuple[str, str] | None:
@@ -201,20 +241,26 @@ def parse_env_line(raw_line: str) -> tuple[str, str] | None:
     if line.startswith("export "):
         line = line.removeprefix("export ").strip()
     if "=" not in line:
-        raise CollectorError(f"invalid env line: {raw_line}")
+        raise CollectorError("expected KEY=value")
 
     key, value = line.split("=", 1)
     key = key.strip()
     value = value.strip()
     if not key or not key.replace("_", "").isalnum() or key[0].isdigit():
-        raise CollectorError(f"invalid env variable name: {key}")
+        raise CollectorError("invalid env variable name")
 
     return key, strip_env_value(value)
 
 
 def strip_env_value(value: str) -> str:
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
-        return value[1:-1]
+    if value.startswith(("'", '"')):
+        closing = value.find(value[0], 1)
+        if closing < 0:
+            raise CollectorError("unclosed quoted env value")
+        suffix = value[closing + 1 :].strip()
+        if suffix and not suffix.startswith("#"):
+            raise CollectorError("unexpected text after quoted env value")
+        return value[1:closing]
 
     value_without_comment = value.split(" #", 1)[0]
     return value_without_comment.strip()

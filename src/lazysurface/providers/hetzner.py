@@ -24,16 +24,16 @@ class HetznerCollector:
         )
         self.dns_client = (
             ApiClient(
-                "https://dns.hetzner.com/api/v1",
+                "https://api.hetzner.cloud/v1",
                 headers={
-                    "Auth-API-Token": dns_token,
+                    "Authorization": f"Bearer {dns_token}",
                     "Accept": "application/json",
                     "User-Agent": "LazySurface/0.1.0",
                 },
                 timeout=timeout,
             )
             if dns_token
-            else None
+            else self.cloud_client
         )
 
     def collect(self) -> ProviderResult:
@@ -43,8 +43,7 @@ class HetznerCollector:
         self._safe_collect("servers", entries, warnings, self._collect_servers)
         self._safe_collect("floating_ips", entries, warnings, self._collect_floating_ips)
         self._safe_collect("load_balancers", entries, warnings, self._collect_load_balancers)
-        if self.dns_client is not None:
-            self._safe_collect("dns", entries, warnings, self._collect_dns)
+        self._safe_collect("dns", entries, warnings, lambda: self._collect_dns(warnings))
 
         return ProviderResult(entries=entries, warnings=warnings)
 
@@ -170,19 +169,17 @@ class HetznerCollector:
                 )
         return entries
 
-    def _collect_dns(self) -> list[EntryPoint]:
-        if self.dns_client is None:
-            return []
-
+    def _collect_dns(self, warnings: list[str]) -> list[EntryPoint]:
         entries: list[EntryPoint] = []
-        zones = self.dns_client.get("/zones").get("zones", [])
+        zones = self._get_all_cloud("/zones", "zones", client=self.dns_client)
         for zone in zones:
             if not isinstance(zone, dict):
                 continue
             zone_id = zone.get("id")
             zone_name = zone.get("name")
-            if not _has_value(zone_id) or not _has_value(zone_name):
+            if zone_id is None or not _has_value(zone_name):
                 continue
+            zone_id = str(zone_id)
 
             entries.append(
                 EntryPoint(
@@ -194,41 +191,55 @@ class HetznerCollector:
                     name=zone_name,
                 )
             )
-            records = self.dns_client.get("/records", params={"zone_id": zone_id}).get(
-                "records",
-                [],
-            )
-            for record in records:
-                if not isinstance(record, dict):
-                    continue
-                record_type = record.get("type")
-                value = record.get("value")
-                if record_type not in {"A", "AAAA", "CNAME"} or not _has_value(value):
-                    continue
-                entries.append(
-                    EntryPoint(
-                        provider="hetzner",
-                        service="dns",
-                        type="dns_record",
-                        value=value.rstrip(".") if isinstance(value, str) else value,
-                        resource_id=record.get("id"),
-                        name=_fqdn(record.get("name"), zone_name),
-                        metadata=_clean_metadata(
-                            {
-                                "record_type": record_type,
-                                "ttl": record.get("ttl"),
-                                "zone": zone_name,
-                            }
-                        ),
-                    )
+            try:
+                rrsets = self._get_all_cloud(
+                    f"/zones/{zone_id}/rrsets",
+                    "rrsets",
+                    client=self.dns_client,
                 )
+            except Exception as exc:
+                warnings.append(f"hetzner:dns:{zone_name}: {exc}")
+                continue
+            for rrset in rrsets:
+                record_type = rrset.get("type")
+                if record_type not in {"A", "AAAA", "CNAME"}:
+                    continue
+                for record in rrset.get("records", []):
+                    value = record.get("value")
+                    if not _has_value(value):
+                        continue
+                    entries.append(
+                        EntryPoint(
+                            provider="hetzner",
+                            service="dns",
+                            type="dns_record",
+                            value=value.rstrip("."),
+                            resource_id=f"{zone_id}:{rrset.get('name')}:{record_type}",
+                            name=_fqdn(rrset.get("name"), zone_name),
+                            metadata=_clean_metadata(
+                                {
+                                    "record_type": record_type,
+                                    "ttl": rrset.get("ttl") or zone.get("ttl"),
+                                    "zone": zone_name,
+                                }
+                            ),
+                        )
+                    )
         return entries
 
-    def _get_all_cloud(self, path: str, key: str) -> list[dict[str, Any]]:
+    def _get_all_cloud(
+        self,
+        path: str,
+        key: str,
+        client: ApiClient | None = None,
+    ) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
         page = 1
         while page:
-            payload = self.cloud_client.get(path, params={"page": page, "per_page": 50})
+            payload = (client or self.cloud_client).get(
+                path,
+                params={"page": page, "per_page": 50},
+            )
             page_items = payload.get(key, [])
             if isinstance(page_items, list):
                 items.extend(item for item in page_items if isinstance(item, dict))

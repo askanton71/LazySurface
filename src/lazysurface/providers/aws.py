@@ -332,7 +332,6 @@ class AwsCollector:
         if client_error is not None and isinstance(exc, client_error):
             code = exc.response.get("Error", {}).get("Code")
             return code in {
-                "AuthFailure",
                 "OptInRequired",
             }
         return False

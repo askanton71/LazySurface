@@ -27,7 +27,7 @@ TARGET_TYPES = {
     "public_ip_prefix",
     "public_ipv6",
 }
-DOMAIN_RE = re.compile(r"^[A-Za-z0-9_*.-]+\.[A-Za-z0-9_.-]+$")
+HOST_LABEL_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII)
 
 
 def render_entries(entries: Iterable[EntryPoint], output_format: str) -> str:
@@ -134,19 +134,27 @@ def _normalize_target(value: object) -> str | None:
         return None
 
     target = value.strip().strip('"').rstrip(".")
-    if not target:
+    if not target or "%" in target:
         return None
-    if _looks_like_ip_or_cidr(target) or DOMAIN_RE.match(target):
-        return target
-    return None
-
-
-def _looks_like_ip_or_cidr(value: str) -> bool:
     try:
-        if "/" in value:
-            ipaddress.ip_network(value, strict=False)
-        else:
-            ipaddress.ip_address(value)
+        if "/" in target:
+            return str(ipaddress.ip_network(target, strict=False))
+        return str(ipaddress.ip_address(target))
     except ValueError:
-        return False
-    return True
+        pass
+
+    if any(character in target for character in "/*:%"):
+        return None
+    try:
+        hostname = target.encode("idna").decode("ascii").lower()
+    except UnicodeError:
+        return None
+    labels = hostname.split(".")
+    if (
+        len(hostname) > 253
+        or len(labels) < 2
+        or labels[-1].isdigit()
+        or not all(HOST_LABEL_RE.fullmatch(label) for label in labels)
+    ):
+        return None
+    return hostname

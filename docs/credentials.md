@@ -39,7 +39,7 @@ Then run:
 | Azure | `AZURE_SUBSCRIPTION_ID`, `AZURE_SUBSCRIPTION_IDS` | Reader RBAC role |
 | Vultr | `VULTR_API_KEY` | Dedicated view-only user API key, restricted by IP ACL |
 | Hetzner Cloud | `HETZNER_TOKEN` | Project API token with `Read` permission |
-| Hetzner DNS | `HETZNER_DNS_TOKEN` | DNS API access token |
+| Hetzner DNS | `HETZNER_TOKEN`, optional `HETZNER_DNS_TOKEN` | Cloud API project token with `Read` permission |
 
 ## Vultr
 
@@ -120,10 +120,14 @@ unless your team intentionally wants that data public.
 
 ## Hetzner
 
-LazySurface uses two different Hetzner APIs:
+LazySurface uses the Hetzner Cloud API for servers, floating IPs, load balancers,
+DNS zones, and A/AAAA/CNAME RRSets. DNS uses `HETZNER_TOKEN` by default.
 
-- Hetzner Cloud API for servers, floating IPs, and load balancers.
-- Hetzner DNS API for zones and records, when `HETZNER_DNS_TOKEN` is set.
+The legacy DNS Console API was removed on May 27, 2026. Old DNS Console tokens
+are not compatible with the Cloud API. Replace them with a Cloud API token from
+the project containing your zones. See the official
+[migration details](https://docs.hetzner.com/networking/dns/migration-to-hetzner-console/features-and-differences/)
+and [shutdown notice](https://status.hetzner.com/incident/c2146c42-6dd2-4454-916a-19f07e0e5a44).
 
 ### Required Hetzner Cloud access
 
@@ -141,15 +145,16 @@ Do not use `Read & Write` for inventory scans.
 6. Choose permission `Read`.
 7. Copy the token once and store it in a password manager.
 
-### Create a Hetzner DNS token
+### DNS zones in another project
 
-1. Open the Hetzner DNS area for your account.
-2. Go to API token management.
-3. Create a token named `lazysurface-dns-inventory`.
+1. Open the project containing your DNS zones in Hetzner Console.
+2. Go to `Security` -> `API tokens` -> `Generate API token`.
+3. Create a token named `lazysurface-dns-inventory` with permission `Read`.
 4. Copy the token once and store it in a password manager.
 
-Hetzner Cloud and Hetzner DNS tokens are separate. If you only set
-`HETZNER_TOKEN`, LazySurface will inventory Cloud resources and skip DNS.
+Only set `HETZNER_DNS_TOKEN` if you need a separate project token for DNS.
+Otherwise remove any old `HETZNER_DNS_TOKEN` from your shell and `.env` file;
+the Cloud token in `HETZNER_TOKEN` covers both compute and DNS in that project.
 
 ### Run a Hetzner scan
 
@@ -157,11 +162,11 @@ PowerShell:
 
 ```powershell
 $env:HETZNER_TOKEN="paste-cloud-token-here"
-$env:HETZNER_DNS_TOKEN="paste-dns-token-here"
+$env:HETZNER_DNS_TOKEN="cloud-read-token-for-dns-project"
 .\.venv\Scripts\lazysurface.exe scan --providers hetzner --format table
 ```
 
-Without DNS:
+Compute and DNS in the same project:
 
 ```powershell
 $env:HETZNER_TOKEN="paste-cloud-token-here"

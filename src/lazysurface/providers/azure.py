@@ -17,7 +17,7 @@ class AzureCollector:
             from azure.identity import DefaultAzureCredential
             from azure.mgmt.dns import DnsManagementClient
             from azure.mgmt.network import NetworkManagementClient
-            from azure.mgmt.resource import SubscriptionClient
+            from azure.mgmt.resource.subscriptions import SubscriptionClient
         except ImportError as exc:  # pragma: no cover - depends on environment
             raise CollectorError(
                 "azure: Azure SDK packages are required; install with `pip install -e .`"
@@ -45,16 +45,7 @@ class AzureCollector:
             return ProviderResult(entries=entries, warnings=warnings)
 
         for subscription_id in subscription_ids:
-            self._safe_collect(
-                subscription_id,
-                "network",
-                warnings,
-                lambda subscription_id=subscription_id: self._collect_network(
-                    credential,
-                    subscription_id,
-                ),
-                entries,
-            )
+            self._collect_network(credential, subscription_id, entries, warnings)
             self._safe_collect(
                 subscription_id,
                 "dns",
@@ -83,7 +74,8 @@ class AzureCollector:
         subscription_ids: list[str] = []
         for subscription in subscriptions:
             subscription_id = getattr(subscription, "subscription_id", None)
-            state = str(getattr(subscription, "state", "")).lower()
+            state = getattr(subscription, "state", "")
+            state = str(getattr(state, "value", state)).lower()
             if not subscription_id or state in {"disabled", "deleted"}:
                 continue
             subscription_ids.append(subscription_id)
@@ -102,13 +94,30 @@ class AzureCollector:
         except Exception as exc:
             warnings.append(f"azure:{subscription_id}:{service}: {self._format_exception(exc)}")
 
-    def _collect_network(self, credential, subscription_id: str) -> list[EntryPoint]:
-        client = self._network_client_class(credential, subscription_id)
+    def _collect_network(
+        self,
+        credential,
+        subscription_id: str,
+        entries: list[EntryPoint],
+        warnings: list[str],
+    ) -> None:
         try:
-            entries = []
-            entries.extend(self._collect_public_ips(client, subscription_id))
-            entries.extend(self._collect_public_ip_prefixes(client, subscription_id))
-            return entries
+            client = self._network_client_class(credential, subscription_id)
+        except Exception as exc:
+            warnings.append(f"azure:{subscription_id}:network: {self._format_exception(exc)}")
+            return
+        try:
+            for service, collect in (
+                ("public_ips", self._collect_public_ips),
+                ("public_ip_prefixes", self._collect_public_ip_prefixes),
+            ):
+                self._safe_collect(
+                    subscription_id,
+                    service,
+                    warnings,
+                    lambda collect=collect: collect(client, subscription_id),
+                    entries,
+                )
         finally:
             _close_client(client)
 

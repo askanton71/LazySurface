@@ -33,7 +33,7 @@ Hetzner:
 - Cloud server public IPv4 and IPv6 addresses
 - Floating IPs
 - Load balancer public IPv4 and IPv6 addresses
-- DNS zones and A, AAAA, and CNAME records when `HETZNER_DNS_TOKEN` is set
+- DNS zones and A, AAAA, and CNAME RRSets through the Hetzner Cloud API
 
 ## Install
 
@@ -119,6 +119,31 @@ Export comma-separated scanner targets:
 ```bash
 lazysurface scan --providers vultr --format targets --output vultr-targets.txt
 ```
+
+Targets contain unique IPs, CIDRs, and concrete hostnames. Hostnames are
+lowercased, international names use IDNA, and equivalent IP representations are
+deduplicated. Wildcard owners (such as `*.example.com`) and invalid addresses
+are omitted; a valid IP or CNAME target of a wildcard record is still exported.
+Full JSON/CSV inventory retains wildcard records.
+
+## Collection Status
+
+- Exit code `0`: collection completed without warnings, including a genuinely empty inventory.
+- Exit code `1`: collection was incomplete, failed, or could not write the output file.
+- Exit code `2`: invalid command arguments or env file syntax.
+
+Partial results are written with warnings on stderr and exit code `1`. If there
+are warnings and no inventory entries, an existing output file is left intact.
+File writes use a temporary file followed by replacement to avoid truncating
+an earlier report if a write fails.
+
+`--fail-fast` stops after the first failed provider or provider result containing
+warnings and does not write output. Collectors finish their current provider
+before reporting section warnings.
+
+Hetzner DNS now uses the Cloud API and `HETZNER_TOKEN` by default. If DNS zones
+are in another project, set `HETZNER_DNS_TOKEN` to a **Cloud API Read token** for
+that project. Legacy DNS Console tokens no longer work.
 
 Limit AWS to specific regions:
 
